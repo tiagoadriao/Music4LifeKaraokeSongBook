@@ -1,7 +1,8 @@
-using System.ComponentModel.DataAnnotations;
 using M4LKaraokeSongbook.Services;
+using Microsoft.Data.SqlClient;
 using Microsoft.EntityFrameworkCore;
 using MudBlazor.Services;
+using Music4LifeKaraokeSongbookApp.Client.Models;
 using Music4LifeKaraokeSongbookApp.Client.Services;
 using Music4LifeKaraokeSongbookApp.Components;
 using Music4LifeKaraokeSongbookApp.Data;
@@ -12,8 +13,18 @@ var builder = WebApplication.CreateBuilder(args);
 // Add MudBlazor services
 builder.Services.AddMudServices();
 
+var connectionString = builder.Configuration.GetConnectionString("DefaultConnection");
+if (builder.Environment.IsDevelopment())
+{
+    var connectionStringBuilder = new SqlConnectionStringBuilder(connectionString)
+    {
+        TrustServerCertificate = true
+    };
+    connectionString = connectionStringBuilder.ConnectionString;
+}
+
 builder.Services.AddDbContext<SongbookDbContext>(options =>
-    options.UseSqlServer(builder.Configuration.GetConnectionString("DefaultConnection")));
+    options.UseSqlServer(connectionString));
 builder.Services.AddScoped<DbHandler>();
 
 
@@ -34,7 +45,6 @@ var app = builder.Build();
 // Configure the HTTP request pipeline.
 if (app.Environment.IsDevelopment())
 {
-    app.UseWebAssemblyDebugging();
 }
 else
 {
@@ -73,14 +83,3 @@ app.MapPost("/api/requestsong", async (IAskDJHandler handler, SongRequestInput r
 });
 
 app.Run();
-
-public sealed class SongRequestInput
-{
-    [Required(ErrorMessage = "Indica o teu nome.")]
-    [StringLength(AskDJRequest.MaxNameLength, ErrorMessage = "O nome não pode exceder 100 caracteres.")]
-    public string Name { get; set; } = null!;
-
-    [Required(ErrorMessage = "Indica a música pretendida.")]
-    [StringLength(AskDJRequest.MaxMessageLength, ErrorMessage = "O resumo da música não pode exceder 500 caracteres.")]
-    public string Message { get; set; } = null!;
-}
