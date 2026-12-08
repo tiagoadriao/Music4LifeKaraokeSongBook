@@ -2,21 +2,15 @@
 
 namespace Music4LifeKaraokeSongbookApp.Services
 {
-    public class AskDJHandler : IAskDJHandler
+    public class AskDJHandler(IConfiguration configuration, IHttpClientFactory httpClientFactory) : IAskDJHandler
     {
-        public readonly IConfiguration _configuration;
-        public readonly IHttpClientFactory _httpClientFactory;
-
-        public AskDJHandler(IConfiguration configuration, IHttpClientFactory httpClientFactory)
-        {
-            _configuration = configuration;
-            _httpClientFactory = httpClientFactory;
-        }
+        public readonly IConfiguration _configuration = configuration;
+        public readonly IHttpClientFactory _httpClientFactory = httpClientFactory;
 
         public async Task<bool> RequestASongAsync(AskDJRequest askDJRequest)
         {
             string url = _configuration["AskDJ:Url"]
-                ?? throw new ArgumentNullException("Missing AskDJ:Url configuration");
+                         ?? throw new ArgumentNullException("Missing AskDJ:Url configuration");
 
             using HttpClient client = _httpClientFactory.CreateClient();
 
