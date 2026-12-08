@@ -76,12 +76,18 @@ namespace M4LKaraokeSongbook
                 // fetch number of filtered items (once only)
                 var filteredItemsCount = Table?.GetFilteredItemsCount() ?? 0;
 
-                return Table == null
-                    ? "Table==null"
-                    : InfoFormat
-                        .Replace("{first_item}", $"{(filteredItemsCount == 0 ? 0 : Table?.CurrentPage * Table?.RowsPerPage + 1)}")
-                        .Replace("{last_item}", $"{Math.Min((Table?.CurrentPage + 1) * Table?.RowsPerPage ?? 0, filteredItemsCount)}")
-                        .Replace("{all_items}", $"{filteredItemsCount}");
+                if (Table is null)
+                    return string.Empty;
+
+                var (firstItem, lastItem) = SongbookUiLogic.GetPageRange(
+                    Table.CurrentPage,
+                    Table.RowsPerPage,
+                    filteredItemsCount);
+
+                return InfoFormat
+                    .Replace("{first_item}", $"{firstItem}")
+                    .Replace("{last_item}", $"{lastItem}")
+                    .Replace("{all_items}", $"{filteredItemsCount}");
             }
         }
 
@@ -112,11 +118,22 @@ namespace M4LKaraokeSongbook
 
         private void SetRowsPerPage(int size) => Table?.SetRowsPerPage(size);
 
-        private bool BackButtonsDisabled => Table != null && Table.CurrentPage == 0;
+        private bool BackButtonsDisabled => SongbookUiLogic.IsPreviousPageDisabled(Table?.CurrentPage);
 
-        private bool ForwardButtonsDisabled => Table != null && (Table.CurrentPage + 1) * Table.RowsPerPage >= Table.GetFilteredItemsCount();
+        private bool ForwardButtonsDisabled => Table is null || SongbookUiLogic.IsNextPageDisabled(
+            Table.CurrentPage,
+            Table.RowsPerPage,
+            Table.GetFilteredItemsCount());
 
         public MudTableBase? Table => Context?.Table;
+
+        protected override void OnParametersSet()
+        {
+            base.OnParametersSet();
+
+            if (PageSizeOptions is null || PageSizeOptions.Length == 0 || PageSizeOptions.Any(size => size <= 0) || PageSizeOptions.Distinct().Count() != PageSizeOptions.Length)
+                throw new InvalidOperationException("PageSizeOptions must contain distinct positive page sizes.");
+        }
 
 
 
