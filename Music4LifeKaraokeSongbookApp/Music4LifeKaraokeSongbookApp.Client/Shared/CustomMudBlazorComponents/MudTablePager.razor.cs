@@ -1,9 +1,7 @@
-﻿using System;
-using System.Linq;
-using System.Diagnostics.CodeAnalysis;
-using Microsoft.AspNetCore.Components;
-using MudBlazor.Utilities;
+﻿using Microsoft.AspNetCore.Components;
 using MudBlazor;
+using MudBlazor.Utilities;
+using System.Diagnostics.CodeAnalysis;
 
 namespace M4LKaraokeSongbook
 {
@@ -57,7 +55,7 @@ namespace M4LKaraokeSongbook
         /// <summary>
         /// Define a list of available page size options for the user to choose from
         /// </summary>
-        [Parameter] public int[] PageSizeOptions { get; set; } = new int[] { 10, 25, 50, 100 };
+        [Parameter] public int[] PageSizeOptions { get; set; } = [10, 25, 50, 100];
 
         /// <summary>
         /// Format string for the display of the current page, which you can localize to your language. Available variables are:
@@ -114,11 +112,13 @@ namespace M4LKaraokeSongbook
 
         private void SetRowsPerPage(int size) => Table?.SetRowsPerPage(size);
 
-        private bool BackButtonsDisabled => Table == null ? false : Table.CurrentPage == 0;
+        private bool BackButtonsDisabled => Table != null && Table.CurrentPage == 0;
 
-        private bool ForwardButtonsDisabled => Table == null ? false : (Table.CurrentPage + 1) * Table.RowsPerPage >= Table.GetFilteredItemsCount();
+        private bool ForwardButtonsDisabled => Table != null && (Table.CurrentPage + 1) * Table.RowsPerPage >= Table.GetFilteredItemsCount();
 
         public MudTableBase? Table => Context?.Table;
+
+
 
         protected override void OnInitialized()
         {
