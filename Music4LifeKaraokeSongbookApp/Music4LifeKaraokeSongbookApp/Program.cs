@@ -27,7 +27,6 @@ builder.Services.AddDbContext<SongbookDbContext>(options =>
     options.UseSqlServer(connectionString));
 builder.Services.AddScoped<DbHandler>();
 
-
 // Add services to the container.
 builder.Services.AddRazorComponents()
     .AddInteractiveServerComponents()
@@ -37,8 +36,6 @@ builder.Services.AddTransient<IMusic4LifeSongbookService, Music4LifeSongbookServ
 builder.Services.AddTransient<IAskDJHandler, Music4LifeKaraokeSongbookApp.Services.AskDJHandler>();
 builder.Services.AddHttpClient();
 builder.Services.AddValidation();
-
-builder.Services.AddMemoryCache();
 
 var app = builder.Build();
 
@@ -64,9 +61,12 @@ app.MapRazorComponents<App>()
     .AddInteractiveWebAssemblyRenderMode()
     .AddAdditionalAssemblies(typeof(Music4LifeKaraokeSongbookApp.Client._Imports).Assembly);
 
-app.MapGet("/api/songbook", async (IMusic4LifeSongbookService service) =>
+app.MapGet("/api/songbook", async (IMusic4LifeSongbookService service, Language language = Language.Portuguese, string? search = null, int page = 0, int pageSize = 50, CancellationToken cancellationToken = default) =>
 {
-    return TypedResults.Ok(await service.GetSongbookAsync());
+    if (!Enum.IsDefined(language) || page < 0 || page > int.MaxValue / 200 || pageSize is not (50 or 100 or 200))
+        return Results.BadRequest(new { message = "Invalid songbook query." });
+
+    return Results.Ok(await service.GetSongbookPageAsync(language, search, page, pageSize, cancellationToken));
 });
 
 app.MapPost("/api/requestsong", async (IAskDJHandler handler, SongRequestInput request) =>

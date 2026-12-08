@@ -1,41 +1,43 @@
 ﻿using Microsoft.EntityFrameworkCore;
-using Microsoft.Extensions.Caching.Memory;
+using Music4LifeKaraokeSongbookApp.Client.Models;
 using Music4LifeKaraokeSongbookApp.Data;
+using Music4LifeKaraokeSongbookApp.Services;
 
 namespace M4LKaraokeSongbook.Services
 {
-    public class DbHandler(SongbookDbContext dbContext, IMemoryCache cache)
+    public class DbHandler(SongbookDbContext dbContext)
     {
         private readonly SongbookDbContext _dbContext = dbContext;
-        private readonly IMemoryCache _cache = cache;
 
-        public async Task<Songbook?> GetSongsAsync()
+        public async Task<SongbookPage> GetSongsPageAsync(Language language, string? search, int page, int pageSize, CancellationToken cancellationToken = default)
         {
-            return await _cache.GetOrCreateAsync("Songbook", async entry =>
-            {
-                entry.AbsoluteExpirationRelativeToNow = TimeSpan.FromDays(1);
+            var songs = _dbContext.Songs
+                .Join(
+                    _dbContext.Singers,
+                    song => song.SingerId,
+                    singer => singer.Id,
+                    (song, singer) => new SongDb
+                    {
+                        Id = song.Id,
+                        Name = song.Name,
+                        SingerId = song.SingerId,
+                        SingerName = singer.Name,
+                        LanguageId = song.Language,
+                        DateAdded = song.DateAdded
+                    })
+                .Where(song => song.LanguageId == language);
 
-                var songs = await _dbContext.Songs
-                    .Join(
-                        _dbContext.Singers,
-                        song => song.SingerId,
-                        singer => singer.Id,
-                        (song, singer) => new SongDb
-                        {
-                            Id = song.Id,
-                            Name = song.Name,
-                            SingerId = song.SingerId,
-                            SingerName = singer.Name,
-                            LanguageId = song.Language,
-                            DateAdded = song.DateAdded
-                        })
-                    .OrderBy(song => song.LanguageId)
-                    .ThenBy(song => song.SingerName)
-                    .ThenBy(song => song.Name)
-                    .ToListAsync();
+            songs = SongbookSearch.Apply(songs, search);
+            var totalItems = await songs.CountAsync(cancellationToken);
+            var pageItems = await songs
+                .OrderBy(song => song.SingerName)
+                .ThenBy(song => song.Name)
+                .ThenBy(song => song.Id)
+                .Skip(page * pageSize)
+                .Take(pageSize)
+                .ToListAsync(cancellationToken);
 
-                return new Songbook { Songs = songs };
-            });
+            return new SongbookPage(pageItems, totalItems);
         }
     }
 }

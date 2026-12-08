@@ -1,6 +1,5 @@
 ﻿@page "/"
 
-@using System.Globalization;
 @using Music4LifeKaraokeSongbookApp.Client.Services
 
 @inject IMusic4LifeSongbookService music4LifeSongbookService
@@ -72,6 +71,7 @@
 
             <MudTextField 
                 @bind-Value="songFilter"
+                @bind-Value:after="ReloadSongbook"
                 Placeholder="Pesquisar"
                 Class="mt-8 mb-4"
                 Typo="Typo.h6"
@@ -82,53 +82,55 @@
                 HelperText="Pesquisa pelo nome da música ou do interprete"
                 DebounceInterval="750"
                 Clearable />
-            <MudTable 
-                @ref="@_songbookTable"
-                Breakpoint="Breakpoint.None"
-                Items="@languageSongbook.Songs" 
-                Filter="new Func<SongDb, bool>(SearchTableSong)" 
-                GroupBy="@_groupDefinition" 
-                Dense
-                Loading="@loading"
-                LoadingProgressColor="@Color.Warning"
-                GroupHeaderClass="group-header-m4l"
-                HeaderClass="header-m4l"
-                FooterClass="mud-table-pagination-toolbar__m4l"
-                RowsPerPage="50"
-            >
-                <HeaderContent>
-                    <MudTh>Interprete</MudTh>
-                    <MudTh>Música</MudTh>
-                    <MudTh></MudTh>
-                </HeaderContent>
-                <GroupHeaderTemplate>
-                    <MudTh Class="mud-table-cell-custom-group" colspan="3">@($"{context.Key}")</MudTh>
-                </GroupHeaderTemplate>
-                <RowTemplate>
-                    <MudTd></MudTd>
-                    <MudTd>@context.Name</MudTd>
-                    <MudTd>
-                        <MudButton Variant="Variant.Outlined" Color="Color.Primary" OnClick="@( () => OpenRequestDialog(context))" Disabled="@openingRequestDialog">
-                            Pedir Música
-                        </MudButton>
-                    </MudTd>
-                </RowTemplate>
-                <NoRecordsContent>
-                    Não temos essa música. Procura outra...
-                </NoRecordsContent>
-                <LoadingContent>
-                    A carregar...
-                </LoadingContent>
-                <PagerContent>
-                    <M4LKaraokeSongbook.MudTablePager 
-                        Class="mud-table-pager-m4l"
-                        PageSizeOptions="new int[] { 50, 100, 200, int.MaxValue }"
-                        Sizew
-                        HorizontalAlignment="HorizontalAlignment.Center" 
-                        RowsPerPageString="Músicas por página:" 
-                        InfoFormat="{first_item}-{last_item} Total:{all_items}" />
-                </PagerContent>
-            </MudTable>
+        <MudTable @ref="@_songbookTable"
+                  Class="songbook-table"
+                  Breakpoint="Breakpoint.None"
+                  ServerData="@LoadSongsAsync"
+                  GroupBy="@_groupDefinition"
+                  Dense
+                  LoadingProgressColor="@Color.Warning"
+                  GroupHeaderClass="group-header-m4l"
+                  HeaderClass="header-m4l"
+                  FooterClass="mud-table-pagination-toolbar__m4l"
+                  RowsPerPage="50">
+            <HeaderContent>
+                <MudTh Class="d-none d-md-table-cell">Interprete</MudTh>
+                <MudTh>Música</MudTh>
+                <MudTh Style="text-align: right;"></MudTh>
+            </HeaderContent>
+            <GroupHeaderTemplate>
+                <MudTh Class="mud-table-cell-custom-group" colspan="3">@($"{context.Key}")</MudTh>
+            </GroupHeaderTemplate>
+            <RowTemplate>
+                <MudTd Class="d-none d-md-table-cell"></MudTd>
+                <MudTd Class="song-name-cell">@context.Name</MudTd>
+                <MudTd Class="song-action-cell">
+                    <MudButton Variant="Variant.Outlined"
+                               Color="Color.Primary"
+                               Size="Size.Small"
+                               Class="request-song-btn"
+                               StartIcon="@Icons.Material.Filled.Mic"
+                               OnClick="@(() => OpenRequestDialog(context))"
+                               Disabled="@openingRequestDialog">
+                        <span class="d-none d-sm-inline">Pedir Música</span>
+                        <span class="d-inline d-sm-none">Pedir</span>
+                    </MudButton>
+                </MudTd>
+            </RowTemplate>
+            <NoRecordsContent>
+                Não temos essa música. Procura outra...
+            </NoRecordsContent>
+            <LoadingContent>
+                A carregar...
+            </LoadingContent>
+            <PagerContent>
+                <M4LKaraokeSongbook.MudTablePager Class="mud-table-pager-m4l"
+                                                  PageSizeOptions="new int[] { 50, 100, 200 }"
+                                                  HorizontalAlignment="HorizontalAlignment.Center"
+                                                  RowsPerPageString="Músicas por página:"
+                                                  InfoFormat="{first_item}-{last_item} Total:{all_items}" />
+            </PagerContent>
+        </MudTable>
     </MudCardContent>
 </MudCard>
 
@@ -156,8 +158,7 @@
 </MudDialog>
 
 @code {
-    private string songFilter = null!;
-    private IEnumerable<SongDb>? songbookSearched = [];
+    private string songFilter = string.Empty;
     private readonly DialogOptions requestDialogOptions = new() { BackdropClick = false, CloseOnEscapeKey = false };
     private SongDb? selectedSong;
     private string requesterName = string.Empty;
@@ -165,98 +166,45 @@
     private bool openingRequestDialog;
     private bool requestInProgress;
 
-    private Songbook songbook = new();
-    private Songbook languageSongbook = new();
+    private MudTable<SongDb>? _songbookTable;
+    private Language selectedSongbookLanguage = Language.Portuguese;
 
-    private MudTableBase? _songbookTable = null;
-
-    private bool loading = true;
     private int activeIndex = 0;
-    private string? selectedLanguage = GetLanguageName(Language.Portuguese);
+    private string? selectedLanguage = SongbookUiLogic.GetLanguageName(Language.Portuguese);
 
-
-    protected override async Task OnInitializedAsync()
-    {
-        await base.OnInitializedAsync();
-    }
-
-    protected override async Task OnAfterRenderAsync(bool firstRender)
-    {
-        if (firstRender)
-        {
-            await GetSongbook();
-        }
-
-        await base.OnAfterRenderAsync(firstRender);
-    }
-
-    public async Task GetSongbook()
-    {
-        songbook = (await music4LifeSongbookService.GetSongbookAsync())!;
-
-        await GetSongbookFromLanguage();
-    }
 
     private async Task GetSongbookFromLanguage(Language language = Language.Portuguese)
     {
-        int languageCodeOffset = 1;
+        selectedSongbookLanguage = language;
+        activeIndex = (int)language - 1;
+        selectedLanguage = SongbookUiLogic.GetLanguageName(language);
+        _songbookTable?.NavigateTo(Page.First);
+        await ReloadSongbook();
+    }
 
-        int languageIndex = (int)language - languageCodeOffset;
+    private async Task<TableData<SongDb>> LoadSongsAsync(TableState state, CancellationToken cancellationToken)
+    {
+        var page = await music4LifeSongbookService.GetSongbookPageAsync(
+            selectedSongbookLanguage,
+            songFilter,
+            state.Page,
+            state.PageSize,
+            cancellationToken);
 
-        if (activeIndex != languageIndex)
+        return new TableData<SongDb>
         {
-            activeIndex = languageIndex;
-        }
+            Items = page.Songs,
+            TotalItems = page.TotalItems
+        };
+    }
 
-        selectedLanguage = GetLanguageName(language);
-
-        languageSongbook.Songs = songbook?.Songs?.Where(x => x.LanguageId == language).ToList();
+    private async Task ReloadSongbook()
+    {
+        if (_songbookTable is null)
+            return;
 
         _songbookTable.NavigateTo(Page.First);
-
-        loading = false;
-
-        await InvokeAsync(StateHasChanged);
-    }
-
-    private bool SearchTableSong(SongDb song) => FilterFunc(song, songFilter);
-
-    private bool FilterFunc(SongDb song, string searchString)
-    {
-        if (string.IsNullOrWhiteSpace(searchString))
-            return true;
-
-        CompareInfo compareInfo = CultureInfo.CurrentCulture.CompareInfo;
-
-        int indexName = compareInfo.IndexOf(song.Name, searchString, CompareOptions.IgnoreNonSpace | CompareOptions.IgnoreCase);
-        int indexSinger = compareInfo.IndexOf(song.SingerName, searchString, CompareOptions.IgnoreNonSpace | CompareOptions.IgnoreCase);
-
-        return indexName >= 0 || indexSinger >= 0;
-    }
-
-    private async Task<IEnumerable<SongDb>> SearchSong(string value)
-    {
-        await Task.Delay(5);
-
-        CompareInfo compareInfo = CultureInfo.CurrentCulture.CompareInfo;
-
-        if (string.IsNullOrEmpty(value)) {
-            songbookSearched = songbook.Songs.OrderBy( x => x.LanguageId).ThenBy(x => x.SingerName).ThenBy(x => x.Name);
-            return songbookSearched;
-        }
-
-        songbookSearched = songbook.Songs
-            .Where(
-                x =>
-                {
-                    int indexName = compareInfo.IndexOf(x.Name, value, CompareOptions.IgnoreNonSpace | CompareOptions.IgnoreCase);
-                    int indexSinger = compareInfo.IndexOf(x.SingerName, value, CompareOptions.IgnoreNonSpace | CompareOptions.IgnoreCase);
-
-                    return indexName >= 0  || indexSinger >= 0;
-                })
-            .OrderBy( x => x.SingerName).ThenBy( x => x.Name );
-
-        return songbookSearched;
+        await _songbookTable.ReloadServerData();
     }
 
     private TableGroupDefinition<SongDb> _groupDefinition = new()
@@ -265,31 +213,6 @@
             Expandable = false,
             Selector = (e) => e.SingerName
         };
-
-    public static string GetLanguageName(Language language)
-    {
-        switch (language)
-        {
-            case Language.Portuguese:
-                return "Português";
-            case Language.Brazilian:
-                return "Brasileiro";
-            case Language.African:
-                return "Africano";
-            case Language.Spanish:
-                return "Espanhol";
-            case Language.Italian:
-                return "Italiano";
-            case Language.French:
-                return "Francês";
-            case Language.German:
-                return "Alemão";
-            case Language.English:
-                return "Inglês";
-            default:
-                return "Error";
-        }
-    }
 
     private async Task OpenRequestDialog(SongDb song)
     {
@@ -338,7 +261,7 @@
         var songRequest = new AskDJRequest
         {
             Name = name,
-            Message = $"{selectedSong.SingerName} - {selectedSong.Name}"
+            Message = $"{selectedSong.SingerName} - {selectedSong.Name} ({DateTime.Now:yyyy-MM-dd HH:mm:ss})"
         };
 
         try
@@ -397,6 +320,17 @@
         font-variant-caps: all-small-caps;
     }
 
+    .song-action-cell {
+        text-align: right;
+        white-space: nowrap;
+        width: 1%;
+    }
+
+    .request-song-btn {
+        font-variant-caps: normal;
+        white-space: nowrap;
+    }
+
     .language-selector {
         width: 100%;
     }
@@ -405,14 +339,36 @@
         justify-content: space-between;
     }
 
+    /* Ajustes específicos para sm e xs (960px) */
+    @@media (max-width: 959.98px) {
+        .songbook-table .mud-table-root {
+            table-layout: auto;
+            width: 100%;
+        }
 
-    @@media (max-width: 600px) {
+        .group-header-m4l * {
+            font-size: 1.25rem !important;
+            padding-top: 10px !important;
+            padding-bottom: 10px !important;
+        }
 
-        .mud-table-pagination-toolbar {
-    
-           height: fit-content;
-           flex-wrap: wrap;
+        .songbook-table td.song-name-cell {
+            font-size: 1.1rem !important;
+            line-height: 1.3;
+            padding-right: 8px !important;
+            word-break: break-word;
+        }
+
+        .songbook-table td.song-action-cell {
+            padding-left: 4px !important;
+            vertical-align: middle;
         }
     }
-    
+
+    @@media (max-width: 600px) {
+        .mud-table-pagination-toolbar {
+            height: fit-content;
+            flex-wrap: wrap;
+        }
+    }
 </style>
