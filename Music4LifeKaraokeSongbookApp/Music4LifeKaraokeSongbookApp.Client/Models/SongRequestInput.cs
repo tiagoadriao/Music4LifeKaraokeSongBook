@@ -9,6 +9,6 @@ public sealed class SongRequestInput
     public string Name { get; set; } = null!;
 
     [Required(ErrorMessage = "Indica a música pretendida.")]
-    [StringLength(AskDJRequest.MaxMessageLength, ErrorMessage = "O resumo da música não pode exceder 500 caracteres.")]
+    [StringLength(AskDJRequest.MaxSongDescriptionLength, ErrorMessage = "O resumo da música não pode exceder 478 caracteres, incluindo o horário do pedido.")]
     public string Message { get; set; } = null!;
 }

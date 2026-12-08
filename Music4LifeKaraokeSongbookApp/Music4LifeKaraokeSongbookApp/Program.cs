@@ -26,6 +26,7 @@ if (builder.Environment.IsDevelopment())
 builder.Services.AddDbContext<SongbookDbContext>(options =>
     options.UseSqlServer(connectionString));
 builder.Services.AddScoped<DbHandler>();
+builder.Services.AddSingleton(TimeProvider.System);
 
 // Add services to the container.
 builder.Services.AddRazorComponents()
@@ -69,12 +70,12 @@ app.MapGet("/api/songbook", async (IMusic4LifeSongbookService service, Language 
     return Results.Ok(await service.GetSongbookPageAsync(language, search, page, pageSize, cancellationToken));
 });
 
-app.MapPost("/api/requestsong", async (IAskDJHandler handler, SongRequestInput request) =>
+app.MapPost("/api/requestsong", async (IAskDJHandler handler, SongRequestInput request, TimeProvider timeProvider) =>
 {
     bool result = await handler.RequestASongAsync(new AskDJRequest
     {
         Name = request.Name,
-        Message = request.Message
+        Message = SongRequestMessageBuilder.WithServerTimestamp(request.Message, timeProvider.GetLocalNow())
     });
     var message = result ? "Request sent successfully." : "Failed to send request.";
     var statusCode = result ? StatusCodes.Status200OK : StatusCodes.Status500InternalServerError;

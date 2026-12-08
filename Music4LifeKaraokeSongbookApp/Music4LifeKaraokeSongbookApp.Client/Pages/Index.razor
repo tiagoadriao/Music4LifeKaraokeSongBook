@@ -140,9 +140,9 @@
     </TitleContent>
     <DialogContent>
         <MudText Typo="Typo.body1">@selectedSong?.SingerName - @selectedSong?.Name</MudText>
-        @if (selectedSong is not null && $"{selectedSong.SingerName} - {selectedSong.Name}".Length > AskDJRequest.MaxMessageLength)
+        @if (selectedSong is not null && $"{selectedSong.SingerName} - {selectedSong.Name}".Length > AskDJRequest.MaxSongDescriptionLength)
         {
-            <MudText Color="Color.Error">O resumo da música não pode exceder 500 caracteres.</MudText>
+            <MudText Color="Color.Error">O resumo da música não pode exceder 478 caracteres, incluindo o horário do pedido.</MudText>
         }
         <MudTextField @bind-Value="requesterName" Label="O teu nome" Variant="Variant.Outlined"
                       Class="mt-4" Immediate="true" Disabled="@requestInProgress" Required="true"
@@ -249,7 +249,7 @@
         selectedSong is not null &&
         !string.IsNullOrWhiteSpace(requesterName) &&
         requesterName.Length <= AskDJRequest.MaxNameLength &&
-        $"{selectedSong.SingerName} - {selectedSong.Name}".Length <= AskDJRequest.MaxMessageLength;
+        $"{selectedSong.SingerName} - {selectedSong.Name}".Length <= AskDJRequest.MaxSongDescriptionLength;
 
     private async Task ConfirmRequest()
     {
@@ -261,7 +261,7 @@
         var songRequest = new AskDJRequest
         {
             Name = name,
-            Message = $"{selectedSong.SingerName} - {selectedSong.Name} ({DateTime.Now:yyyy-MM-dd HH:mm:ss})"
+            Message = $"{selectedSong.SingerName} - {selectedSong.Name}"
         };
 
         try
