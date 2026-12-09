@@ -31,6 +31,11 @@ namespace M4LKaraokeSongbook
         [Parameter] public bool HideRowsPerPage { get; set; }
 
         /// <summary>
+        /// Gets or sets the number of rows displayed per page.
+        /// </summary>
+        [Parameter] public int RowsPerPage { get; set; }
+
+        /// <summary>
         /// Set true to hide the part of the pager which allows to change the page size.
         /// </summary>
         [ExcludeFromCodeCoverage]
@@ -144,7 +149,7 @@ namespace M4LKaraokeSongbook
             {
                 Context.HasPager = true;
                 Context.PagerStateHasChanged = StateHasChanged;
-                var size = PageSizeOptions.FirstOrDefault();
+                var size = RowsPerPage > 0 ? RowsPerPage : PageSizeOptions.FirstOrDefault();
                 SetRowsPerPage(size);
             }
         }
